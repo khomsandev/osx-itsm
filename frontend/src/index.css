@@ -1259,3 +1259,376 @@ button:disabled { cursor: not-allowed; }
 .osx-detail-user-option:hover,.osx-detail-user-option:focus-visible { background:#edf4ff !important; }
 @media(max-width:850px) { .osx-detail-overview { grid-template-columns:1fr; } }
 @media(max-width:640px) { .osx-detail-overlay { padding:10px; } .osx-detail-modal .osx-detail-header { padding:14px; flex-wrap:nowrap; } .osx-detail-modal .osx-detail-header h2 { font-size:15px; } .osx-detail-body { padding:12px; } .osx-detail-section { padding:10px; } .osx-detail-modal .osx-detail-section-heading { margin:-10px -10px 12px; padding:14px; } .osx-detail-card { padding:13px; } .osx-detail-data-grid { grid-template-columns:1fr; } .osx-detail-actions button { flex:1 1 auto; } .osx-detail-identity h3 { font-size:16px; } }
+
+
+.osx-warranty-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.osx-warranty-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+
+    padding: 6px 10px;
+    border-radius: 8px;
+
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* อยู่ในประกัน */
+.osx-warranty-badge.active {
+    color: #24734c;
+    background: #e9f8ef;
+    border: 1px solid #ccebd9;
+}
+
+/* ใกล้หมดประกัน */
+.osx-warranty-badge.expiring {
+    color: #94620b;
+    background: #fff4dc;
+    border: 1px solid #f2dfad;
+}
+
+/* หมดประกันแล้ว */
+.osx-warranty-badge.expired {
+    color: #b82735;
+    background: #fff0f1;
+    border: 1px solid #f0d5d8;
+}
+
+/* ไม่ระบุข้อมูล */
+.osx-warranty-badge.unknown {
+    color: #64748b;
+    background: #edf2f7;
+    border: 1px solid #e2e8f0;
+}
+
+.osx-warranty-description {
+    color: var(--muted, #75839a);
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+.osx-warranty-card {
+    padding: 16px;
+    border: 1px solid var(--border, #e4eaf3);
+    border-radius: 12px;
+    background: #f8faff;
+    color: var(--navy, #10284f);
+}
+
+.osx-warranty-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+
+/* =====================================
+   ASSET WARRANTY OVERVIEW
+   ===================================== */
+
+.osx-warranty-overview {
+    margin: 20px 0;
+    min-width: 0;
+}
+
+.osx-warranty-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    padding: 18px 22px;
+}
+
+/* Warranty Statistic Card */
+
+.osx-warranty-stat {
+    --warranty-color: #24734c;
+    --warranty-bg: #e9f8ef;
+
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    min-width: 0;
+    padding: 18px;
+
+    text-align: left;
+    font: inherit;
+
+    color: var(--navy, #10284f);
+    background: #ffffff;
+
+    border: 1px solid var(--border, #e4eaf3);
+    border-radius: 14px;
+
+    box-shadow: 0 4px 16px rgba(16, 40, 79, 0.04);
+
+    cursor: pointer;
+
+    transition:
+        transform 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        background 0.18s ease;
+}
+
+/* Status Color Mapping */
+
+.osx-warranty-stat.warranty-green {
+    --warranty-color: #24734c;
+    --warranty-bg: #e9f8ef;
+}
+
+.osx-warranty-stat.warranty-yellow {
+    --warranty-color: #94620b;
+    --warranty-bg: #fff4dc;
+}
+
+.osx-warranty-stat.warranty-red {
+    --warranty-color: #b82735;
+    --warranty-bg: #fff0f1;
+}
+
+.osx-warranty-stat.warranty-gray {
+    --warranty-color: #64748b;
+    --warranty-bg: #edf2f7;
+}
+
+/* Hover */
+
+.osx-warranty-stat:hover:not(:disabled) {
+    transform: translateY(-3px);
+    border-color: var(--warranty-color);
+    box-shadow: 0 8px 22px rgba(16, 40, 79, 0.09);
+}
+
+/* Selected Card */
+
+.osx-warranty-stat.is-selected {
+    border-color: var(--warranty-color);
+    background: var(--warranty-bg);
+    box-shadow: 0 0 0 1px var(--warranty-color);
+}
+
+.osx-warranty-stat:focus-visible {
+    outline: 2px solid var(--blue, #1758c8);
+    outline-offset: 3px;
+}
+
+.osx-warranty-stat:disabled {
+    cursor: default;
+    opacity: 0.65;
+}
+
+/* Card Header */
+
+.osx-warranty-stat-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.osx-warranty-stat-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--navy, #10284f);
+}
+
+.osx-warranty-stat-icon {
+    width: 40px;
+    height: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    border-radius: 11px;
+
+    color: var(--warranty-color);
+    background: var(--warranty-bg);
+}
+
+/* Statistic Value */
+
+.osx-warranty-stat-value {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.2;
+
+    color: var(--navy, #10284f);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Hint */
+
+.osx-warranty-stat-hint {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+
+    font-size: 11px;
+    color: var(--muted, #75839a);
+}
+
+.osx-warranty-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+
+    background: var(--warranty-color);
+
+    flex-shrink: 0;
+}
+
+.osx-warranty-selected {
+    font-size: 11px;
+    font-weight: 600;
+
+    color: var(--warranty-color);
+}
+
+/* Overview Footer */
+
+.osx-warranty-overview-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    padding: 0 22px 18px;
+
+    font-size: 12px;
+    color: var(--muted, #75839a);
+}
+
+.osx-warranty-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    border: none;
+    background: transparent;
+
+    color: var(--blue, #1758c8);
+    font: inherit;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+/* =====================================
+   ASSET WARRANTY FILTER
+   ===================================== */
+
+.asset-filter-bar.osx-warranty-filter-bar {
+    display: grid;
+
+    grid-template-columns:
+        minmax(220px, 2fr)
+        repeat(3, minmax(135px, 1fr))
+        auto auto;
+
+    align-items: center;
+    gap: 10px;
+}
+
+.osx-warranty-filter-bar > * {
+    min-width: 0;
+}
+
+/* =====================================
+   RESPONSIVE
+   ===================================== */
+
+@media (max-width: 1200px) {
+    .asset-filter-bar.osx-warranty-filter-bar {
+        grid-template-columns:
+            repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1000px) {
+    .osx-warranty-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .osx-warranty-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 14px;
+    }
+
+    .osx-warranty-stat {
+        padding: 14px;
+    }
+
+    .osx-warranty-stat-value {
+        font-size: 26px;
+    }
+
+    .asset-filter-bar.osx-warranty-filter-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .osx-warranty-overview-footer {
+        padding: 0 14px 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .osx-warranty-stat {
+        transition: none;
+    }
+
+    .osx-warranty-stat:hover {
+        transform: none;
+    }
+}
+
+/* =====================================
+   NOTIFICATION ANIMATION
+   ===================================== */
+
+.success-banner {
+    animation: notificationFadeIn 0.25s ease-out;
+}
+
+@keyframes notificationFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .success-banner {
+        animation: none;
+    }
+}

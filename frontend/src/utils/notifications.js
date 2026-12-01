@@ -1,5 +1,13 @@
+
 import Swal from "sweetalert2";
 import "./notifications.css";
+
+// ระยะเวลาแสดง Notification (milliseconds)
+const NOTIFICATION_DURATION = {
+  success: 3000,
+  info: 4000,
+  warning: 5000,
+};
 
 // จัดลำดับการแจ้งเตือน ป้องกัน Popup แสดงทับกัน
 let pending = Promise.resolve();
@@ -36,6 +44,7 @@ const dialog = Swal.mixin({
   cancelButtonText: "ยกเลิก",
   confirmButtonColor: "#1758c8",
   cancelButtonColor: "#75839a",
+
   customClass: {
     popup: "osx-swal-popup",
   },
@@ -45,16 +54,20 @@ const dialog = Swal.mixin({
 const toast = dialog.mixin({
   toast: true,
   position: "top-end",
+
   showConfirmButton: false,
   showCloseButton: true,
-  timer: 3500,
+
+  timer: NOTIFICATION_DURATION.success,
   timerProgressBar: true,
+
   didOpen: popup => {
     popup.addEventListener("mouseenter", Swal.stopTimer);
     popup.addEventListener("mouseleave", Swal.resumeTimer);
   },
 });
 
+// Notification แบบ Popup
 const notify = (icon, titleText, value, options = {}) =>
   enqueue(() =>
     dialog.fire({
@@ -66,25 +79,36 @@ const notify = (icon, titleText, value, options = {}) =>
     })
   );
 
+// Notification แบบ Toast และหายอัตโนมัติ
+const notifyToast = (icon, value) =>
+  enqueue(() =>
+    toast.fire({
+      icon,
+      titleText: messageText(value),
+      timer: NOTIFICATION_DURATION[icon] ?? 3000,
+    })
+  );
+
 // Public Notification Service
 export const notifications = {
-  success: value =>
-    enqueue(() =>
-      toast.fire({
-        icon: "success",
-        titleText: messageText(value),
-      })
-    ),
 
+  // Success: หายอัตโนมัติ 3 วินาที
+  success: value =>
+    notifyToast("success", value),
+
+  // Error: รอผู้ใช้งานกดตกลง
   error: value =>
     notify("error", "เกิดข้อผิดพลาด", value),
 
+  // Warning: หายอัตโนมัติ 5 วินาที
   warning: value =>
-    notify("warning", "กรุณาตรวจสอบ", value),
+    notifyToast("warning", value),
 
+  // Info: หายอัตโนมัติ 4 วินาที
   info: value =>
-    notify("info", "แจ้งให้ทราบ", value),
+    notifyToast("info", value),
 
+  // Confirmation: รอผู้ใช้ยืนยันหรือยกเลิก
   confirm: (value, options = {}) =>
     enqueue(async () => {
       const result = await dialog.fire({
@@ -94,6 +118,8 @@ export const notifications = {
         focusCancel: true,
         allowOutsideClick: false,
         ...options,
+        timer: undefined,
+        timerProgressBar: false,
         text: messageText(value),
         html: undefined,
       });

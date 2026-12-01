@@ -1,9 +1,11 @@
 import AssetSpecs, { supportsSpecs, cleanSpecs } from "../components/asset-specs/AssetSpecs";
+import WarrantyStatus from "../components/WarrantyStatus";
+import { getWarrantySummary, filterAssetsByWarranty, WARRANTY_STATUS_LABELS } from "../utils/warranty";
 import { notifications } from "../utils/notifications";
 import useNotificationState from "../hooks/useNotificationState";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import {Package,Search,RefreshCw,AlertCircle,MapPin,Hash,Monitor,Boxes,Users,Wrench,Archive,AlertTriangle,Layers,
-    Plus,X,Save,Eye,Pencil,UserPlus,RotateCcw,History,Upload,Printer,
+    Plus,X,Save,Eye,Pencil,UserPlus,RotateCcw,History,Upload,Printer,ShieldCheck,ShieldAlert,ShieldX,ShieldQuestion,
 } from "lucide-react";
 
 import AssetLifecycle from "../components/asset-lifecycle/AssetLifecycle";
@@ -68,6 +70,38 @@ const STATUS_CLASSES = {
     INACTIVE: "status-cancelled",
 };
 
+
+const WARRANTY_CARDS = [
+    {
+        key: "ACTIVE",
+        label: "อยู่ในประกัน",
+        description: "In Warranty",
+        icon: ShieldCheck,
+        className: "warranty-green",
+    },
+    {
+        key: "EXPIRING",
+        label: "ใกล้หมดประกัน",
+        description: "Expiring within 30 days",
+        icon: ShieldAlert,
+        className: "warranty-yellow",
+    },
+    {
+        key: "EXPIRED",
+        label: "หมดประกันแล้ว",
+        description: "Out of Warranty",
+        icon: ShieldX,
+        className: "warranty-red",
+    },
+    {
+        key: "UNKNOWN",
+        label: "ไม่ระบุประกัน",
+        description: "Unknown Warranty",
+        icon: ShieldQuestion,
+        className: "warranty-gray",
+    },
+];
+
 export default function AssetManagement({
     user,
     onLogout,
@@ -102,6 +136,14 @@ export default function AssetManagement({
     const [searchKeyword, setSearchKeyword] = useState("");
     const [trackingType, setTrackingType] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
+
+    // Warranty Filter
+    const [warrantyFilter, setWarrantyFilter] = useState("");
+
+    // Warranty Dashboard
+    const [warrantyAssets, setWarrantyAssets] = useState([]);
+    const [warrantyLoading, setWarrantyLoading] = useState(true);
+    const [warrantyError, setWarrantyError] = useState("");
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -301,6 +343,34 @@ export default function AssetManagement({
         }
     }, []);
 
+    const loadWarrantySummary = useCallback(async () => {
+        try {
+            setWarrantyLoading(true);
+            setWarrantyError("");
+
+            const response = await api.get("/assets");
+
+            setWarrantyAssets(
+                Array.isArray(response.data)
+                    ? response.data
+                    : []
+            );
+
+        } catch (err) {
+            setWarrantyError(
+                err.response?.data?.detail ||
+                "ไม่สามารถโหลดข้อมูลการรับประกันได้"
+            );
+
+        } finally {
+            setWarrantyLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadWarrantySummary();
+    }, [loadWarrantySummary]);
+
     useEffect(() => {
         loadAssets();
     }, [loadAssets]);
@@ -323,6 +393,7 @@ export default function AssetManagement({
 
         loadAssets();
         loadSummary();
+        loadWarrantySummary();
     }
 
     function handleReset() {
@@ -330,6 +401,8 @@ export default function AssetManagement({
         setSearchKeyword("");
         setTrackingType("");
         setStatusFilter("");
+
+        handleWarrantyFilter("");
     }
 
     function handleOpenCreateForm() {
@@ -523,6 +596,7 @@ export default function AssetManagement({
             await Promise.all([
                 loadAssets(),
                 loadSummary(),
+                loadWarrantySummary(),
             ]);
 
         } catch (err) {
@@ -835,6 +909,7 @@ export default function AssetManagement({
                 loadStockData(selectedAsset.id),
                 loadAssets(),
                 loadSummary(),
+                loadWarrantySummary(),
             ]);
             setSelectedAsset(assetResponse.data);
         } catch (err) {
@@ -860,6 +935,7 @@ export default function AssetManagement({
             loadAssignmentData(assetId),
             loadAssets(),
             loadSummary(),
+            loadWarrantySummary()
         ]);
     }
 
@@ -1133,6 +1209,7 @@ export default function AssetManagement({
             await Promise.all([
                 loadAssets(),
                 loadSummary(),
+                loadWarrantySummary()
             ]);
         } catch (err) {
             const detail = err.response?.data?.detail;
@@ -1192,13 +1269,35 @@ export default function AssetManagement({
         setShowUserOptions(false);
     }
 
-    const totalPages = Math.max(
-        1,
-        Math.ceil(assets.length / pageSize)
+    const warrantySummary = useMemo(
+        () => getWarrantySummary(warrantyAssets),
+        [warrantyAssets]
     );
 
-    const startIndex = (currentPage - 1) * pageSize;
-    const paginatedAssets = assets.slice(
+    const filteredAssets = useMemo(
+        () => filterAssetsByWarranty(
+            assets,
+            warrantyFilter
+        ),
+        [assets, warrantyFilter]
+    );
+
+    function handleWarrantyFilter(value) {
+        setWarrantyFilter(value);
+        setCurrentPage(1);
+        setSelectedPrintIds([]);
+    }
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredAssets.length / pageSize)
+    );
+
+    const displayPage = Math.min(currentPage, totalPages);
+
+    const startIndex = (displayPage - 1) * pageSize;
+
+    const paginatedAssets = filteredAssets.slice(
         startIndex,
         startIndex + pageSize
     );
@@ -1433,6 +1532,131 @@ export default function AssetManagement({
 
                     </section>
 
+
+                    {/* Warranty Dashboard Summary */}
+                    <section className="surface-card osx-warranty-overview">
+
+                        <div className="section-heading">
+
+                            <div className="section-heading-icon">
+                                <ShieldCheck size={19} />
+                            </div>
+
+                            <div>
+                                <h2>ภาพรวมการรับประกันทรัพย์สิน</h2>
+                                <p>Asset Warranty Overview</p>
+                            </div>
+
+                            <div className="table-heading-actions">
+                                <span className="record-count">
+                                    {warrantyLoading || warrantyError
+                                        ? "-"
+                                        : warrantySummary.total.toLocaleString("th-TH")
+                                    } รายการ
+                                </span>
+
+                                <button
+                                    type="button"
+                                    className="secondary-button"
+                                    onClick={loadWarrantySummary}
+                                    disabled={warrantyLoading}
+                                >
+                                    <RefreshCw
+                                        size={15}
+                                        className={warrantyLoading ? "spin" : ""}
+                                    />
+                                    รีเฟรช
+                                </button>
+                            </div>
+
+                        </div>
+
+                        {warrantyError && (
+                            <div className="error-banner" role="alert">
+                                <AlertCircle size={17} />
+                                {String(warrantyError)}
+                            </div>
+                        )}
+
+                        <div className="osx-warranty-grid">
+                            {WARRANTY_CARDS.map(card => {
+                                const Icon = card.icon;
+
+                                const selected =
+                                    warrantyFilter === card.key;
+
+                                return (
+                                    <button
+                                        key={card.key}
+                                        type="button"
+                                        aria-pressed={selected}
+                                        className={`osx-warranty-stat
+                                            ${card.className}
+                                            ${selected ? "is-selected" : ""}
+                                        `}
+                                        disabled={warrantyLoading || !!warrantyError}
+                                        onClick={() =>
+                                            handleWarrantyFilter(
+                                                selected ? "" : card.key
+                                            )
+                                        }
+                                    >
+                                        <div className="osx-warranty-stat-top">
+
+                                            <span className="osx-warranty-stat-title">
+                                                {card.label}
+                                            </span>
+
+                                            <div className="osx-warranty-stat-icon">
+                                                <Icon size={20} />
+                                            </div>
+
+                                        </div>
+
+                                        <div className="osx-warranty-stat-value">
+                                            {warrantyLoading
+                                                ? "..."
+                                                : warrantyError
+                                                    ? "-"
+                                                    : Number(
+                                                        warrantySummary[card.key] ?? 0
+                                                    ).toLocaleString("th-TH")
+                                            }
+                                        </div>
+
+                                        <div className="osx-warranty-stat-hint">
+                                            <span className="osx-warranty-dot" />
+
+                                            {card.description}
+
+                                            {selected && (
+                                                <span className="osx-warranty-selected">
+                                                    กำลังกรอง
+                                                </span>
+                                            )}
+                                        </div>
+
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <div className="osx-warranty-overview-footer">
+                            คลิกการ์ดเพื่อกรองรายการทรัพย์สินตามสถานะประกัน
+
+                            {warrantyFilter && (
+                                <button
+                                    type="button"
+                                    className="osx-warranty-clear"
+                                    onClick={() => handleWarrantyFilter("")}
+                                >
+                                    <X size={14} />
+                                    ยกเลิกตัวกรองประกัน
+                                </button>
+                            )}
+                        </div>
+                    </section>
+
                     {summaryError && (
                         <div role="alert" className="error-banner">
                             <AlertCircle size={17} />
@@ -1484,7 +1708,7 @@ export default function AssetManagement({
 
                         <form
                             onSubmit={handleSearch}
-                            className="asset-filter-bar"
+                            className="asset-filter-bar osx-warranty-filter-bar"
                         >
                             <div className="asset-search">
                                 <Search size={17} />
@@ -1521,6 +1745,26 @@ export default function AssetManagement({
                             >
                                 <option value="">ทุกสถานะ</option>
                                 {Object.entries(STATUS_LABELS).map(
+                                    ([value, label]) => (
+                                        <option key={value} value={value}>
+                                            {label}
+                                        </option>
+                                    )
+                                )}
+                            </select>
+
+                            <select
+                                value={warrantyFilter}
+                                onChange={(event) =>
+                                    handleWarrantyFilter(event.target.value)
+                                }
+                                aria-label="สถานะการรับประกัน"
+                            >
+                                <option value="">
+                                    ทุกสถานะประกัน
+                                </option>
+
+                                {Object.entries(WARRANTY_STATUS_LABELS).map(
                                     ([value, label]) => (
                                         <option key={value} value={value}>
                                             {label}
@@ -1608,6 +1852,7 @@ export default function AssetManagement({
                                         <th>สถานที่</th>
                                         <th>จำนวน</th>
                                         <th>สถานะ</th>
+                                        <th>สถานะประกัน</th>
                                         <th>จัดการ</th>
                                     </tr>
                                 </thead>
@@ -1615,7 +1860,7 @@ export default function AssetManagement({
                                 <tbody>
                                     {loading ? (
                                         <tr>
-                                            <td colSpan={10}>
+                                            <td colSpan={11}>
                                                 <div className="empty-state">
                                                     กำลังโหลดข้อมูล Asset...
                                                 </div>
@@ -1697,7 +1942,7 @@ export default function AssetManagement({
                                                             </span>
                                                         </td>
 
-                                                        <td>
+                                                        <td style={{ textAlign: "center", verticalAlign: "middle" }}>
                                                             {asset.tracking_type === "QUANTITY"
                                                                 ? asset.quantity_on_hand
                                                                 : "-"}
@@ -1712,6 +1957,12 @@ export default function AssetManagement({
                                                                 <span />
                                                                 {status}
                                                             </span>
+                                                        </td>
+
+                                                        <td>
+                                                            <WarrantyStatus
+                                                                expiryDate={asset.warranty_expiry}
+                                                            />
                                                         </td>
 
                                                         <td>
@@ -1744,12 +1995,16 @@ export default function AssetManagement({
 
                                             {assets.length === 0 && !error && (
                                                 <tr>
-                                                    <td colSpan={10}>
+                                                    <td colSpan={11}>
                                                         <div className="empty-state">
                                                             <div className="empty-icon">
                                                                 <Package size={27} />
                                                             </div>
-                                                            <b>ยังไม่มีรายการ IT Asset</b>
+                                                            <b>
+                                                                {warrantyFilter
+                                                                    ? "ไม่พบทรัพย์สินตามสถานะประกันที่เลือก"
+                                                                    : "ยังไม่มีรายการ IT Asset"}
+                                                            </b>
                                                             <p>
                                                                 เมื่อมีการลงทะเบียนอุปกรณ์
                                                                 รายการจะแสดงที่นี่
@@ -1762,7 +2017,7 @@ export default function AssetManagement({
                                             {assets.length > 0 &&
                                                 paginatedAssets.length === 0 && (
                                                     <tr>
-                                                        <td colSpan={9}>
+                                                        <td colSpan={11}>
                                                             <div className="empty-state">
                                                                 ไม่พบรายการในหน้านี้
                                                             </div>
@@ -1776,22 +2031,26 @@ export default function AssetManagement({
                         </div>
 
                         <div className="table-footer">
+
                             <span>
                                 แสดง{" "}
-                                {assets.length === 0 ? 0 : startIndex + 1}
+                                {filteredAssets.length === 0
+                                    ? 0
+                                    : startIndex + 1}
                                 {" - "}
                                 {Math.min(
                                     startIndex + pageSize,
-                                    assets.length
+                                    filteredAssets.length
                                 )}
                                 {" จาก "}
-                                {assets.length} รายการ
+                                {filteredAssets.length} รายการ
                             </span>
 
                             <span>
                                 <Hash size={14} />
                                 IT Asset Management
                             </span>
+
                         </div>
 
                         {assets.length > pageSize && (
@@ -2337,28 +2596,38 @@ export default function AssetManagement({
                                                         }</strong>
                                                 </div>
 
-                                                <div className="osx-detail-datum">
-                                                    <span>วันที่ซื้อ</span>
-                                                    <strong>{selectedAsset.purchase_date || "-"}</strong>
-                                                </div>
+                                                <div className="osx-warranty-card full-field">
 
-                                                <div className="osx-detail-datum">
-                                                    <span>ราคาซื้อ</span>
-                                                    <strong>{
-                                                            selectedAsset.purchase_price != null
-                                                                ? Number(
-                                                                    selectedAsset.purchase_price
-                                                                ).toLocaleString("th-TH", {
-                                                                    minimumFractionDigits: 2,
-                                                                    maximumFractionDigits: 2,
-                                                                })
-                                                                : "-"
-                                                        }</strong>
-                                                </div>
+                                                    <div className="osx-warranty-card-heading">
+                                                        <ShieldCheck size={18} />
+                                                        ข้อมูลการรับประกัน
+                                                    </div>
 
-                                                <div className="osx-detail-datum">
-                                                    <span>วันหมดประกัน</span>
-                                                    <strong>{selectedAsset.warranty_expiry || "-"}</strong>
+                                                    <div className="form-grid">
+
+                                                        <div className="osx-detail-datum">
+                                                            <span>วันที่ซื้อ</span>
+                                                            <strong>
+                                                                {selectedAsset.purchase_date || "-"}
+                                                            </strong>
+                                                        </div>
+
+                                                        <div className="osx-detail-datum">
+                                                            <span>วันหมดประกัน</span>
+                                                            <strong>
+                                                                {selectedAsset.warranty_expiry || "-"}
+                                                            </strong>
+                                                        </div>
+
+                                                        <div className="osx-detail-datum full-field">
+                                                            <span>สถานะการรับประกัน</span>
+
+                                                            <WarrantyStatus
+                                                                expiryDate={selectedAsset.warranty_expiry}
+                                                            />
+                                                        </div>
+
+                                                    </div>
                                                 </div>
 
                                                 <div className="osx-detail-datum full-field">
